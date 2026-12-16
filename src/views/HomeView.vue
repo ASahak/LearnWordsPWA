@@ -1,10 +1,10 @@
 <script setup>
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { CloudOff, Plus, SearchX, Sparkles } from "@lucide/vue";
+import { CloudOff, Plus, SearchX, Sparkles, Tag } from "@lucide/vue";
+import AddFab from "@/components/home/AddFab.vue";
 import AppHeader from "@/components/home/AppHeader.vue";
-import ProgressCard from "@/components/home/ProgressCard.vue";
-import ReviewCard from "@/components/home/ReviewCard.vue";
+import SummaryCard from "@/components/home/SummaryCard.vue";
 import WordToolbar from "@/components/home/WordToolbar.vue";
 import WordList from "@/components/home/WordList.vue";
 import WordPager from "@/components/home/WordPager.vue";
@@ -60,6 +60,8 @@ const filtered = computed(() =>
 // ---- Pagination ----
 const page = ref(1);
 const listScroller = ref(null);
+const listControls = ref(null);
+const pager = ref(null);
 const pageCount = computed(() => Math.max(1, Math.ceil(filtered.value.length / PAGE_SIZE)));
 const visible = computed(() =>
   filtered.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE),
@@ -70,7 +72,37 @@ watch([query, group, status, sort, () => library.lang], () => (page.value = 1));
 watch(pageCount, (count) => {
   if (page.value > count) page.value = count;
 });
-watch(page, () => listScroller.value?.scrollTo({ top: 0 }));
+watch(page, () => {
+  const scroller = listScroller.value;
+  if (!scroller) return;
+  if (!pageScrolls()) return scroller.scrollTo({ top: 0 });
+  const offset = scroller.getBoundingClientRect().top - listBounds().top;
+  if (offset < 0) window.scrollBy({ top: offset });
+});
+
+// On phones the whole page scrolls (the list doesn't scroll inside its panel), with the
+// filters pinned under the header and the pager pinned to the bottom of the screen.
+function pageScrolls() {
+  return listScroller.value && getComputedStyle(listScroller.value).overflowY === "visible";
+}
+
+// The part of the screen where list rows are actually visible.
+function listBounds() {
+  const top = listControls.value?.getBoundingClientRect().bottom ?? 0;
+  const pagerTop = pager.value?.$el.getBoundingClientRect().top ?? Infinity;
+  return { top, bottom: Math.min(window.innerHeight, pagerTop) };
+}
+
+function scrollRowIntoView(row) {
+  if (!pageScrolls()) return row.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  const rect = row.getBoundingClientRect();
+  const bounds = listBounds();
+  if (rect.top < bounds.top) {
+    window.scrollBy({ top: rect.top - bounds.top - 8, behavior: "smooth" });
+  } else if (rect.bottom > bounds.bottom) {
+    window.scrollBy({ top: rect.bottom - bounds.bottom + 8, behavior: "smooth" });
+  }
+}
 
 // ---- Sheets ----
 const sheets = reactive({ word: false, languages: false, account: false });
@@ -110,9 +142,8 @@ async function revealWord(word) {
   page.value = Math.floor(index / PAGE_SIZE) + 1;
   toast.success(`Added “${termOf(word, library.lang)}”`);
   await nextTick();
-  listScroller.value
-    ?.querySelector(`[data-word-id="${word.publication}"]`)
-    ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  const row = listScroller.value?.querySelector(`[data-word-id="${word.publication}"]`);
+  if (row) scrollRowIntoView(row);
 }
 
 function onAdded(word) {
@@ -199,32 +230,35 @@ async function toggleLearned(word) {
       </div>
 
       <template v-else>
-        <ReviewCard :words="library.words" />
-        <ProgressCard :total="library.words.length" :learned="library.learnedCount" />
+        <SummaryCard :words="library.words" :learned="library.learnedCount" />
 
-        <WordToolbar
-          v-model:query="query"
-          v-model:status="status"
-          v-model:sort="sort"
-          v-model:group="group"
-          :groups="library.groups"
-          class="toolbar"
-        />
+        <div ref="listControls" class="list-controls">
+          <WordToolbar
+            v-model:query="query"
+            v-model:status="status"
+            v-model:sort="sort"
+            v-model:group="group"
+            :groups="library.groups"
+          />
 
-        <div class="list-head">
-          <p class="count" aria-live="polite">
-            <template v-if="hasFilters">
-              {{ filtered.length }} of {{ library.words.length }}
-              {{ library.words.length === 1 ? "word" : "words" }}
-              <button type="button" class="link-btn" @click="clearFilters">Clear filters</button>
-            </template>
-            <template v-else>
-              {{ library.words.length }} {{ library.words.length === 1 ? "word" : "words" }}
-            </template>
-          </p>
-          <button type="button" class="btn btn--primary btn--sm add-btn" @click="openAdd">
-            <Plus :size="18" :stroke-width="2.5" /> Add word
-          </button>
+          <div class="list-head">
+            <p class="count" aria-live="polite">
+              <template v-if="hasFilters">
+                {{ filtered.length }} of {{ library.words.length }}
+                {{ library.words.length === 1 ? "word" : "words" }}
+                <span v-if="group" class="count__group"
+                  ><Tag :size="12" /><span>{{ group }}</span></span
+                >
+                <button type="button" class="link-btn" @click="clearFilters">Clear filters</button>
+              </template>
+              <template v-else>
+                {{ library.words.length }} {{ library.words.length === 1 ? "word" : "words" }}
+              </template>
+            </p>
+            <button type="button" class="btn btn--primary btn--sm add-btn" @click="openAdd">
+              <Plus :size="18" :stroke-width="2.5" /> Add word
+            </button>
+          </div>
         </div>
 
         <section class="panel">
@@ -249,11 +283,17 @@ async function toggleLearned(word) {
           </div>
           <WordPager
             v-if="filtered.length"
+            ref="pager"
             v-model:page="page"
+            class="pager-bar"
             :total="filtered.length"
             :page-size="PAGE_SIZE"
           />
         </section>
+
+        <div class="fab-slot">
+          <AddFab @click="openAdd" />
+        </div>
       </template>
     </main>
 
@@ -269,8 +309,8 @@ async function toggleLearned(word) {
 </template>
 
 <style scoped>
-/* The page itself never scrolls: header, progress and filters stay put and
-   only the word list scrolls inside its panel. */
+/* On larger screens the page itself never scrolls: header, summary and filters
+   stay put and only the word list scrolls inside its panel. */
 .home {
   display: flex;
   flex-direction: column;
@@ -292,6 +332,12 @@ async function toggleLearned(word) {
   flex: none;
 }
 
+.list-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .list-head {
   display: flex;
   align-items: center;
@@ -308,6 +354,28 @@ async function toggleLearned(word) {
   margin: 0 4px;
   font-size: 13px;
   color: var(--muted);
+}
+
+.count__group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 50%;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.count__group svg {
+  flex: none;
+}
+
+.count__group span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .add-btn {
@@ -334,20 +402,60 @@ async function toggleLearned(word) {
   overscroll-behavior: contain;
 }
 
-/* Too short for a fixed top area (e.g. phone in landscape): scroll the page. */
-@media (max-height: 560px) {
+/* Phones, or too short for a fixed top area (e.g. landscape): the whole page
+   scrolls so the list gets most of the screen. The summary scrolls away, the
+   filters stay pinned under the header and the pager to the bottom. */
+@media (max-width: 639px), (max-height: 560px) {
   .home {
     height: auto;
     min-height: 100dvh;
     overflow: visible;
   }
 
+  .main {
+    gap: 10px;
+    padding-top: 12px;
+  }
+
+  .list-controls {
+    position: sticky;
+    top: calc(60px + env(safe-area-inset-top));
+    z-index: 10;
+    gap: 8px;
+    margin: -10px -16px 0;
+    padding: 10px 16px 6px;
+    background: var(--bg);
+  }
+
   .main > .panel {
     flex: none;
+    overflow: clip;
   }
 
   .panel__scroll {
     overflow: visible;
+  }
+
+  .pager-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+}
+
+.fab-slot {
+  display: none;
+}
+
+/* Phones: "Add word" becomes a floating button. */
+@media (max-width: 639px) {
+  .add-btn {
+    display: none;
+  }
+
+  .fab-slot {
+    display: contents;
   }
 }
 

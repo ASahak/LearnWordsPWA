@@ -1,6 +1,6 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from "vue";
-import { Search, X } from "@lucide/vue";
+import { ArrowDownUp, Search, Tag, X } from "@lucide/vue";
 import { SORT_OPTIONS, STATUS_FILTERS } from "@/lib/constants";
 
 const query = defineModel("query", { type: String, default: "" });
@@ -64,35 +64,24 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
           {{ option.label }}
         </button>
       </div>
-      <label class="visually-hidden" for="sort-select">Sort</label>
-      <select id="sort-select" v-model="sort" class="select sort">
-        <option v-for="option in SORT_OPTIONS" :key="option.value" :value="option.value">
-          {{ option.label }}
-        </option>
-      </select>
-    </div>
-
-    <div v-if="groups.length" class="chips" role="radiogroup" aria-label="Group">
-      <button
-        type="button"
-        role="radio"
-        :aria-checked="!group"
-        :class="['chip', { active: !group }]"
-        @click="group = ''"
-      >
-        All groups
-      </button>
-      <button
-        v-for="name in groups"
-        :key="name"
-        type="button"
-        role="radio"
-        :aria-checked="group === name"
-        :class="['chip', { active: group === name }]"
-        @click="group = group === name ? '' : name"
-      >
-        {{ name }}
-      </button>
+      <div v-if="groups.length" :class="['picker', 'picker--group', { active: group }]">
+        <label class="visually-hidden" for="group-filter">Group</label>
+        <Tag :size="18" class="picker__icon" aria-hidden="true" />
+        <select id="group-filter" v-model="group" class="select picker__select">
+          <option value="">Groups</option>
+          <option v-for="name in groups" :key="name" :value="name">{{ name }}</option>
+        </select>
+        <span v-if="group" class="picker__dot" aria-hidden="true" />
+      </div>
+      <div class="picker">
+        <label class="visually-hidden" for="sort-select">Sort</label>
+        <ArrowDownUp :size="18" class="picker__icon" aria-hidden="true" />
+        <select id="sort-select" v-model="sort" class="select picker__select">
+          <option v-for="option in SORT_OPTIONS" :key="option.value" :value="option.value">
+            {{ option.label }}
+          </option>
+        </select>
+      </div>
     </div>
   </div>
 </template>
@@ -170,46 +159,84 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
   box-shadow: var(--shadow-sm);
 }
 
-.sort {
+/* A native <select>; on phones it collapses to an icon button. */
+.picker {
+  position: relative;
+  flex: none;
+}
+
+.picker--group {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.picker__select {
   width: auto;
+  max-width: 160px;
   min-height: 42px;
   font-size: 14px;
   font-weight: 600;
-  flex: none;
+  text-overflow: ellipsis;
 }
 
-.chips {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  margin: 0 -16px;
-  padding: 0 16px 2px;
+.picker.active .picker__select {
+  background-color: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
 }
 
-.chips::-webkit-scrollbar {
+.picker__icon {
   display: none;
 }
 
-.chip {
-  flex: none;
-  height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
+/* Tells the user a filter is on even when only the icon is visible. */
+.picker__dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--danger);
+  pointer-events: none;
 }
 
-.chip:hover {
-  color: var(--text);
-}
+/* Small phones: tabs and both pickers share one row, so the pickers become
+   icon buttons. The chosen group is named in the word count below. */
+@media (max-width: 420px) {
+  .toolbar__row {
+    gap: 6px;
+  }
 
-.chip.active {
-  background: var(--primary-soft);
-  border-color: var(--primary);
-  color: var(--primary);
+  .segmented button {
+    font-size: 13px;
+  }
+
+  .picker__icon {
+    display: block;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: var(--text);
+    pointer-events: none;
+  }
+
+  .picker.active .picker__icon {
+    color: var(--primary);
+  }
+
+  .picker__select,
+  .picker.active .picker__select {
+    width: 42px;
+    padding: 0;
+    background-image: none;
+    color: transparent;
+  }
+
+  .picker__select option {
+    color: var(--text);
+  }
 }
 </style>

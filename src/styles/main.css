@@ -297,3 +297,8 @@ a:hover {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Don't let the page scroll behind an open sheet. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
