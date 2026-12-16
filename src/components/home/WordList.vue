@@ -1,5 +1,6 @@
 <script setup>
 import { Check, ChevronRight, Tag } from "@lucide/vue";
+import SpeakButton from "@/components/ui/SpeakButton.vue";
 import { termOf, translationOf } from "@/lib/words";
 
 defineProps({
@@ -52,6 +53,7 @@ const isLearned = (word, overrides) =>
         </span>
         <ChevronRight :size="18" class="row__chevron" />
       </button>
+      <SpeakButton :text="termOf(word, lang)" :lang="lang" :size="18" class="row__speak" />
     </li>
   </TransitionGroup>
 </template>
@@ -61,11 +63,6 @@ const isLearned = (word, overrides) =>
   list-style: none;
   margin: 0;
   padding: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  overflow: hidden;
 }
 
 .row {
@@ -97,6 +94,7 @@ const isLearned = (word, overrides) =>
   width: 26px;
   height: 26px;
   margin: 0 4px 0 16px;
+  padding: 0;
   border: 2px solid var(--border);
   border-radius: 50%;
   background: transparent;
@@ -172,6 +170,11 @@ const isLearned = (word, overrides) =>
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.row__speak {
+  flex: none;
+  margin-right: 8px;
 }
 
 .row__chevron {

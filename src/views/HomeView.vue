@@ -4,8 +4,10 @@ import { useRoute, useRouter } from "vue-router";
 import { CloudOff, Plus, SearchX, Sparkles } from "@lucide/vue";
 import AppHeader from "@/components/home/AppHeader.vue";
 import ProgressCard from "@/components/home/ProgressCard.vue";
+import ReviewCard from "@/components/home/ReviewCard.vue";
 import WordToolbar from "@/components/home/WordToolbar.vue";
 import WordList from "@/components/home/WordList.vue";
+import WordPager from "@/components/home/WordPager.vue";
 import WordSheet from "@/components/home/WordSheet.vue";
 import LanguageSheet from "@/components/home/LanguageSheet.vue";
 import AccountSheet from "@/components/home/AccountSheet.vue";
@@ -55,9 +57,20 @@ const filtered = computed(() =>
   }),
 );
 
-const limit = ref(PAGE_SIZE);
-watch([query, group, status, sort, () => library.lang], () => (limit.value = PAGE_SIZE));
-const visible = computed(() => filtered.value.slice(0, limit.value));
+// ---- Pagination ----
+const page = ref(1);
+const listScroller = ref(null);
+const pageCount = computed(() => Math.max(1, Math.ceil(filtered.value.length / PAGE_SIZE)));
+const visible = computed(() =>
+  filtered.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE),
+);
+
+watch([query, group, status, sort, () => library.lang], () => (page.value = 1));
+// Deleting the last word on the last page shouldn't leave an empty page.
+watch(pageCount, (count) => {
+  if (page.value > count) page.value = count;
+});
+watch(page, () => listScroller.value?.scrollTo({ top: 0 }));
 
 // ---- Sheets ----
 const sheets = reactive({ word: false, languages: false, account: false });
@@ -94,12 +107,12 @@ async function revealWord(word) {
     });
     return;
   }
-  if (index >= limit.value) limit.value = index + 1;
+  page.value = Math.floor(index / PAGE_SIZE) + 1;
   toast.success(`Added “${termOf(word, library.lang)}”`);
   await nextTick();
-  document
-    .querySelector(`[data-word-id="${word.publication}"]`)
-    ?.scrollIntoView({ behavior: "smooth", block: "center" });
+  listScroller.value
+    ?.querySelector(`[data-word-id="${word.publication}"]`)
+    ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 function onAdded(word) {
@@ -186,6 +199,7 @@ async function toggleLearned(word) {
       </div>
 
       <template v-else>
+        <ReviewCard :words="library.words" />
         <ProgressCard :total="library.words.length" :learned="library.learnedCount" />
 
         <WordToolbar
@@ -197,52 +211,51 @@ async function toggleLearned(word) {
           class="toolbar"
         />
 
-        <p class="count" aria-live="polite">
-          <template v-if="hasFilters">
-            {{ filtered.length }} of {{ library.words.length }} words
-            <button type="button" class="link-btn" @click="clearFilters">Clear filters</button>
-          </template>
-          <template v-else>{{ library.words.length }} words</template>
-        </p>
-
-        <div v-if="!filtered.length" class="empty empty--compact">
-          <SearchX :size="32" />
-          <h2>No matching words</h2>
-          <p v-if="query">Nothing matches “{{ query }}”.</p>
-          <button type="button" class="btn btn--ghost" @click="clearFilters">Clear filters</button>
+        <div class="list-head">
+          <p class="count" aria-live="polite">
+            <template v-if="hasFilters">
+              {{ filtered.length }} of {{ library.words.length }}
+              {{ library.words.length === 1 ? "word" : "words" }}
+              <button type="button" class="link-btn" @click="clearFilters">Clear filters</button>
+            </template>
+            <template v-else>
+              {{ library.words.length }} {{ library.words.length === 1 ? "word" : "words" }}
+            </template>
+          </p>
+          <button type="button" class="btn btn--primary btn--sm add-btn" @click="openAdd">
+            <Plus :size="18" :stroke-width="2.5" /> Add word
+          </button>
         </div>
 
-        <WordList
-          v-else
-          :words="visible"
-          :lang="library.lang"
-          :highlight-id="library.highlightId"
-          :learned-overrides="learnedOverrides"
-          @open="openEdit"
-          @toggle-learned="toggleLearned"
-        />
-
-        <button
-          v-if="filtered.length > visible.length"
-          type="button"
-          class="btn btn--ghost btn--block more"
-          @click="limit += PAGE_SIZE"
-        >
-          Show more ({{ filtered.length - visible.length }} left)
-        </button>
+        <section class="panel">
+          <div ref="listScroller" class="panel__scroll">
+            <div v-if="!filtered.length" class="empty empty--compact">
+              <SearchX :size="32" />
+              <h2>No matching words</h2>
+              <p v-if="query">Nothing matches “{{ query }}”.</p>
+              <button type="button" class="btn btn--ghost" @click="clearFilters">
+                Clear filters
+              </button>
+            </div>
+            <WordList
+              v-else
+              :words="visible"
+              :lang="library.lang"
+              :highlight-id="library.highlightId"
+              :learned-overrides="learnedOverrides"
+              @open="openEdit"
+              @toggle-learned="toggleLearned"
+            />
+          </div>
+          <WordPager
+            v-if="filtered.length"
+            v-model:page="page"
+            :total="filtered.length"
+            :page-size="PAGE_SIZE"
+          />
+        </section>
       </template>
     </main>
-
-    <button
-      v-if="library.status === 'ready'"
-      type="button"
-      class="fab"
-      aria-label="Add word"
-      @click="openAdd"
-    >
-      <Plus :size="22" :stroke-width="2.5" />
-      <span>Add word</span>
-    </button>
 
     <WordSheet
       v-model:open="sheets.word"
@@ -256,29 +269,86 @@ async function toggleLearned(word) {
 </template>
 
 <style scoped>
+/* The page itself never scrolls: header, progress and filters stay put and
+   only the word list scrolls inside its panel. */
 .home {
-  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
 }
 
 .main {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding-top: 18px;
-  padding-bottom: calc(110px + env(safe-area-inset-bottom));
+  gap: 12px;
+  padding-top: 14px;
+  padding-bottom: calc(14px + env(safe-area-inset-bottom));
 }
 
-.toolbar {
-  margin-top: 4px;
+.main > * {
+  flex: none;
+}
+
+.list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: -2px;
 }
 
 .count {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 0 4px -4px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0 4px;
   font-size: 13px;
   color: var(--muted);
+}
+
+.add-btn {
+  flex: none;
+  gap: 6px;
+}
+
+.main > .panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.panel__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Too short for a fixed top area (e.g. phone in landscape): scroll the page. */
+@media (max-height: 560px) {
+  .home {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  .main > .panel {
+    flex: none;
+  }
+
+  .panel__scroll {
+    overflow: visible;
+  }
 }
 
 .link-btn {
@@ -292,10 +362,6 @@ async function toggleLearned(word) {
 
 .link-btn:hover {
   text-decoration: underline;
-}
-
-.more {
-  margin-top: 2px;
 }
 
 .empty {
@@ -328,39 +394,9 @@ async function toggleLearned(word) {
 
 .empty--compact {
   margin-top: 0;
-  padding: 28px 20px;
-}
-
-.fab {
-  position: fixed;
-  right: max(16px, calc((100vw - var(--container)) / 2 + 16px));
-  bottom: calc(20px + env(safe-area-inset-bottom));
-  z-index: 30;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 56px;
-  padding: 0 22px 0 18px;
   border: none;
-  border-radius: 999px;
-  background: var(--primary);
-  color: var(--primary-ink);
-  font-size: 16px;
-  font-weight: 700;
-  box-shadow:
-    0 8px 24px color-mix(in srgb, var(--primary) 40%, transparent),
-    var(--shadow);
-  transition:
-    transform 0.15s,
-    background 0.15s;
-}
-
-.fab:hover {
-  background: var(--primary-hover);
-}
-
-.fab:active {
-  transform: scale(0.96);
+  background: transparent;
+  padding: 28px 20px;
 }
 
 .skeleton {
@@ -377,7 +413,7 @@ async function toggleLearned(word) {
 }
 
 .skeleton__card {
-  height: 118px;
+  height: 64px;
   border-radius: var(--radius-lg) !important;
 }
 

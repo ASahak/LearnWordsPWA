@@ -29,6 +29,6 @@ export const SORT_OPTIONS = [
   { value: "z-a", label: "Z → A" },
 ];
 
-export const PAGE_SIZE = 60;
+export const PAGE_SIZE = 25;
 
 export const languageName = (code) => LANGUAGES[code] || code?.toUpperCase() || "";

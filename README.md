@@ -25,10 +25,14 @@ Each user has one Firestore document at `users/{uid}`:
 {
   language: "en",                 // current language
   languages: ["en", "fr"],
-  words:  { en: [{ en, arm, publication, isLearned, groupName }], ... },
+  words:  { en: [{ en, arm, publication, isLearned, groupName, review? }], ... },
   groups: { en: ["food", "verbs"], ... },
 }
 ```
+
+`review` is added the first time a word is practised in the daily review:
+`{ due, interval, ease, reps, lapses, introduced }` (timestamps in ms, `interval` in days). The scheduling
+rules live in `src/lib/review.js`; a word becomes `isLearned` once its interval reaches 21 days.
 
 All reads/writes go through `src/firebase/userDoc.js`. Writes run in transactions, only touch a single
 field path (e.g. `words.en`), refuse to run on missing/malformed data, and may change a word list by at

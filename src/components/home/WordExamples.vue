@@ -3,7 +3,10 @@ import { onBeforeUnmount, ref } from "vue";
 import { BookOpen, LoaderCircle } from "@lucide/vue";
 import { lookupDefinitions } from "@/lib/dictionary";
 
-const props = defineProps({ term: { type: String, required: true } });
+const props = defineProps({
+  term: { type: String, required: true },
+  lang: { type: String, required: true },
+});
 
 const state = ref("idle"); // idle | loading | done | error
 const results = ref([]);
@@ -15,7 +18,7 @@ async function load() {
   controller = new AbortController();
   state.value = "loading";
   try {
-    results.value = await lookupDefinitions(props.term, { signal: controller.signal });
+    results.value = await lookupDefinitions(props.term, props.lang, { signal: controller.signal });
     state.value = "done";
   } catch (err) {
     if (err.name === "AbortError") return;
@@ -53,6 +56,9 @@ onBeforeUnmount(() => controller?.abort());
             <em class="pos">{{ m.partOfSpeech }}</em>
             {{ m.definition }}
             <q v-if="m.example">{{ m.example }}</q>
+            <span v-if="m.example && m.exampleTranslation" class="translation">
+              {{ m.exampleTranslation }}
+            </span>
           </li>
         </ol>
       </div>
@@ -108,5 +114,11 @@ q {
   margin-top: 2px;
   color: var(--muted);
   font-style: italic;
+}
+
+.translation {
+  display: block;
+  color: var(--faint);
+  font-size: 13px;
 }
 </style>

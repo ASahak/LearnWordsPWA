@@ -9,6 +9,7 @@ import {
   removeWordFrom,
   updateWordIn,
 } from "@/lib/words";
+import { gradeChanges, learnedReview } from "@/lib/review";
 import {
   addLanguage as addLanguageDoc,
   ensureUserDoc,
@@ -123,9 +124,21 @@ export const useLibraryStore = defineStore("library", () => {
 
     await mutateWords(requireUid(), code, (list) => {
       if (term !== undefined && findDuplicate(list, code, term, id)) throw duplicateError(term);
-      return updateWordIn(list, id, changes);
+      const current = list.find((w) => w.publication === id);
+      const review = current && isLearned !== undefined && learnedReview(current, isLearned);
+      return updateWordIn(list, id, review ? { ...changes, review } : changes);
     });
     highlight(id);
+  }
+
+  // Records a daily-review answer. `code` is passed in so a language switch on
+  // another device mid-session can't send the grade to the wrong list.
+  async function reviewWord(code, id, grade) {
+    await mutateWords(requireUid(), code, (list) => {
+      const current = list.find((w) => w.publication === id);
+      if (!current) throw new Error("This word no longer exists. It may have been deleted.");
+      return updateWordIn(list, id, gradeChanges(current, grade));
+    });
   }
 
   async function deleteWord(id) {
@@ -175,6 +188,7 @@ export const useLibraryStore = defineStore("library", () => {
     retry,
     addWord,
     updateWord,
+    reviewWord,
     deleteWord,
     restoreWord,
     addGroup,

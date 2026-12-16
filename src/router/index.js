@@ -5,6 +5,12 @@ import HomeView from "@/views/HomeView.vue";
 const routes = [
   { path: "/", name: "home", component: HomeView, meta: { requiresAuth: true } },
   {
+    path: "/review",
+    name: "review",
+    component: () => import("@/views/ReviewView.vue"),
+    meta: { requiresAuth: true },
+  },
+  {
     path: "/login",
     name: "login",
     component: () => import("@/views/LoginView.vue"),

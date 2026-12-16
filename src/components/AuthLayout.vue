@@ -1,5 +1,6 @@
 <script setup>
 import AppLogo from "@/components/ui/AppLogo.vue";
+import InstallBanner from "@/components/ui/InstallBanner.vue";
 
 defineProps({
   title: { type: String, required: true },
@@ -18,6 +19,7 @@ defineProps({
     <p v-if="$slots.footer" class="auth__footer">
       <slot name="footer" />
     </p>
+    <InstallBanner />
   </main>
 </template>
 

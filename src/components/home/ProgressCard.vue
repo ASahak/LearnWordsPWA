@@ -12,18 +12,16 @@ const percent = computed(() => (props.total ? Math.round((props.learned / props.
 <template>
   <section class="progress" aria-label="Your progress">
     <div class="progress__stats">
-      <div>
-        <span class="progress__value">{{ total }}</span>
-        <span class="progress__label">{{ total === 1 ? "word" : "words" }}</span>
-      </div>
-      <div>
-        <span class="progress__value">{{ learned }}</span>
-        <span class="progress__label">learned</span>
-      </div>
-      <div>
-        <span class="progress__value">{{ total - learned }}</span>
-        <span class="progress__label">to learn</span>
-      </div>
+      <span
+        ><strong>{{ total }}</strong> {{ total === 1 ? "word" : "words" }}</span
+      >
+      <span
+        ><strong>{{ learned }}</strong> learned</span
+      >
+      <span class="progress__todo"
+        ><strong>{{ total - learned }}</strong> to learn</span
+      >
+      <span class="progress__percent">{{ percent }}%</span>
     </div>
     <div
       class="progress__bar"
@@ -35,13 +33,12 @@ const percent = computed(() => (props.total ? Math.round((props.learned / props.
     >
       <span :style="{ width: percent + '%' }" />
     </div>
-    <p class="progress__caption">{{ percent }}% of your words learned</p>
   </section>
 </template>
 
 <style scoped>
 .progress {
-  padding: 18px 20px;
+  padding: 12px 16px 14px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -49,31 +46,36 @@ const percent = computed(() => (props.total ? Math.round((props.learned / props.
 }
 
 .progress__stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.progress__stats > div {
   display: flex;
-  flex-direction: column;
-}
-
-.progress__value {
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-
-.progress__label {
-  font-size: 13px;
+  align-items: baseline;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+  font-size: 14px;
   color: var(--muted);
 }
 
+.progress__stats strong {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.progress__percent {
+  margin-left: auto;
+  font-weight: 700;
+  color: var(--success);
+}
+
+@media (max-width: 400px) {
+  .progress__todo {
+    display: none;
+  }
+}
+
 .progress__bar {
-  height: 8px;
-  margin-top: 14px;
+  height: 6px;
+  margin-top: 10px;
   border-radius: 999px;
   background: var(--surface-2);
   overflow: hidden;
@@ -85,11 +87,5 @@ const percent = computed(() => (props.total ? Math.round((props.learned / props.
   border-radius: inherit;
   background: linear-gradient(90deg, var(--primary), var(--success));
   transition: width 0.4s ease;
-}
-
-.progress__caption {
-  margin: 8px 0 0;
-  font-size: 13px;
-  color: var(--muted);
 }
 </style>

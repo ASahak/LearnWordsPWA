@@ -1,10 +1,12 @@
 <script setup>
 import { ref } from "vue";
-import { LoaderCircle, LogOut } from "@lucide/vue";
+import { Download, LoaderCircle, LogOut, Share2 } from "@lucide/vue";
 import BaseSheet from "@/components/ui/BaseSheet.vue";
 import { useAuthStore } from "@/stores/auth";
 import { useLibraryStore } from "@/stores/library";
 import { useToast } from "@/composables/useToast";
+import { useInstallApp } from "@/composables/useInstallApp";
+import { shareApp } from "@/lib/share";
 
 const open = defineModel("open", { type: Boolean, default: false });
 
@@ -12,6 +14,15 @@ const auth = useAuthStore();
 const library = useLibraryStore();
 const toast = useToast();
 const busy = ref(false);
+const { canPrompt, install } = useInstallApp();
+
+async function share() {
+  try {
+    if ((await shareApp()) === "copied") toast.success("Link copied. Send it to a friend!");
+  } catch (err) {
+    toast.error(err);
+  }
+}
 
 async function signOut() {
   busy.value = true;
@@ -46,6 +57,17 @@ async function signOut() {
         <dd>{{ Object.values(library.wordCounts).reduce((a, b) => a + b, 0) }}</dd>
       </div>
     </dl>
+
+    <div class="actions">
+      <button type="button" class="btn btn--block" @click="share">
+        <Share2 :size="18" />
+        Share LearnWords with a friend
+      </button>
+      <button v-if="canPrompt" type="button" class="btn btn--block" @click="install">
+        <Download :size="18" />
+        Install the app
+      </button>
+    </div>
 
     <button type="button" class="btn btn--danger btn--block" :disabled="busy" @click="signOut">
       <LoaderCircle v-if="busy" :size="18" class="spin" />
@@ -107,6 +129,13 @@ async function signOut() {
 .stats dt {
   font-size: 13px;
   color: var(--muted);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 
 .stats dd {

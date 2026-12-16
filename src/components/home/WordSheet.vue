@@ -4,6 +4,7 @@ import { LoaderCircle, Trash2 } from "@lucide/vue";
 import BaseSheet from "@/components/ui/BaseSheet.vue";
 import TextField from "@/components/ui/TextField.vue";
 import WordExamples from "./WordExamples.vue";
+import SpeakButton from "@/components/ui/SpeakButton.vue";
 import { useLibraryStore } from "@/stores/library";
 import { useToast } from "@/composables/useToast";
 import { usePersistentRef } from "@/composables/usePersistentRef";
@@ -163,17 +164,22 @@ async function remove() {
   <BaseSheet v-model:open="open" :title="title">
     <form id="word-form" class="form" novalidate @submit.prevent="save">
       <div>
-        <TextField
-          ref="termInput"
-          v-model="form.term"
-          :label="languageName(lang)"
-          :placeholder="`Word in ${languageName(lang)}`"
-          :error="errors.term"
-          autocomplete="off"
-          autocapitalize="off"
-          enterkeyhint="next"
-          :autofocus="!isEdit"
-        />
+        <div class="term-row">
+          <div class="term-row__field">
+            <TextField
+              ref="termInput"
+              v-model="form.term"
+              :label="languageName(lang)"
+              :placeholder="`Word in ${languageName(lang)}`"
+              :error="errors.term"
+              autocomplete="off"
+              autocapitalize="off"
+              enterkeyhint="next"
+              :autofocus="!isEdit"
+            />
+          </div>
+          <SpeakButton :text="form.term.trim()" :lang="lang" class="term-row__speak" />
+        </div>
         <p v-if="duplicate" class="duplicate" role="alert">
           “{{ normalize(form.term) }}” is already in your list.
           <button type="button" class="link-btn" @click="editExisting">Open it</button>
@@ -244,18 +250,20 @@ async function remove() {
         </label>
 
         <p class="meta">Added {{ addedOn }}</p>
-
-        <WordExamples
-          v-if="lang === 'en' && termOf(word, lang)"
-          :key="word.publication"
-          :term="termOf(word, lang)"
-        />
       </template>
 
       <label v-else class="checkbox">
         <input v-model="keepAdding" type="checkbox" />
         Keep this open to add another word
       </label>
+
+      <!-- Keyed by the term so a lookup for an older spelling never lingers. -->
+      <WordExamples
+        v-if="normalize(form.term)"
+        :key="`${lang}:${normalize(form.term)}`"
+        :term="form.term.trim()"
+        :lang="lang"
+      />
     </form>
 
     <template #footer>
@@ -290,6 +298,22 @@ async function remove() {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.term-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.term-row__field {
+  flex: 1;
+  min-width: 0;
+}
+
+.term-row__speak {
+  flex: none;
+  margin-bottom: 3px;
 }
 
 .duplicate {
