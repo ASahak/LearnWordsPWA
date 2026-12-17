@@ -1,6 +1,8 @@
 <script setup>
+import { onBeforeUnmount, reactive, watch } from "vue";
 import { Check, ChevronRight, Tag } from "@lucide/vue";
 import SpeakButton from "@/components/ui/SpeakButton.vue";
+import { usePreferencesStore } from "@/stores/preferences";
 import { termOf, translationOf } from "@/lib/words";
 
 defineProps({
@@ -14,6 +16,51 @@ defineEmits(["open", "toggle-learned"]);
 
 const isLearned = (word, overrides) =>
   word.publication in overrides ? overrides[word.publication] : Boolean(word.isLearned);
+
+const prefs = usePreferencesStore();
+const REHIDE_MS = 5000;
+
+// Words the user has tapped open while blurring is on; each hides itself again
+// after REHIDE_MS so the list doesn't fill up with revealed answers.
+const revealed = reactive(new Set());
+const timers = new Map();
+
+function hide(id) {
+  clearTimeout(timers.get(id));
+  timers.delete(id);
+  revealed.delete(id);
+}
+
+function hideAll() {
+  [...revealed].forEach(hide);
+}
+
+const blurs = (side) => prefs.blurEnabled && prefs.blurSide === side;
+const isHidden = (word, side) => blurs(side) && !revealed.has(word.publication);
+
+// Tapping the blurred text peeks at it instead of opening the word.
+function peek(event, word, side) {
+  if (!blurs(side)) return;
+  event.stopPropagation();
+  const id = word.publication;
+  if (revealed.has(id)) return hide(id);
+  revealed.add(id);
+  timers.set(
+    id,
+    setTimeout(() => hide(id), REHIDE_MS),
+  );
+}
+
+watch(() => [prefs.blurEnabled, prefs.blurSide], hideAll);
+onBeforeUnmount(hideAll);
+
+const blurClasses = (word, side) => ({
+  "is-peekable": blurs(side),
+  "is-hidden": isHidden(word, side),
+});
+
+const peekTitle = (word, side) =>
+  blurs(side) ? (isHidden(word, side) ? "Tap to reveal" : "Tap to hide") : undefined;
 </script>
 
 <template>
@@ -45,8 +92,18 @@ const isLearned = (word, overrides) =>
       </button>
       <button type="button" class="row__main" @click="$emit('open', word)">
         <span class="row__text">
-          <span class="row__term">{{ termOf(word, lang) }}</span>
-          <span class="row__translation">{{ translationOf(word) }}</span>
+          <span
+            :class="['row__term', blurClasses(word, 'term')]"
+            :title="peekTitle(word, 'term')"
+            @click="peek($event, word, 'term')"
+            >{{ termOf(word, lang) }}</span
+          >
+          <span
+            :class="['row__translation', blurClasses(word, 'translation')]"
+            :title="peekTitle(word, 'translation')"
+            @click="peek($event, word, 'translation')"
+            >{{ translationOf(word) }}</span
+          >
         </span>
         <span v-if="word.groupName" class="row__group">
           <Tag :size="12" />{{ word.groupName }}
@@ -70,6 +127,12 @@ const isLearned = (word, overrides) =>
   align-items: center;
   border-top: 1px solid var(--border);
   transition: background 0.3s;
+}
+
+@media (hover: hover) {
+  .row:hover {
+    background: var(--surface-hover);
+  }
 }
 
 .row:first-child {
@@ -128,10 +191,6 @@ const isLearned = (word, overrides) =>
   text-align: left;
 }
 
-.row__main:hover {
-  background: var(--surface-hover);
-}
-
 .row__text {
   flex: 1;
   min-width: 0;
@@ -153,6 +212,17 @@ const isLearned = (word, overrides) =>
   font-size: 14px;
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+
+.is-peekable {
+  align-self: flex-start;
+  cursor: pointer;
+  transition: filter 0.2s;
+}
+
+.is-peekable.is-hidden {
+  filter: blur(5px);
+  user-select: none;
 }
 
 .row__group {

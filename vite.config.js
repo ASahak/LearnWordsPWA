@@ -17,8 +17,12 @@ export default defineConfig({
         name: "LearnWords",
         short_name: "LearnWords",
         description: "Save words, translate them and track what you have learned.",
-        theme_color: "#4f46e5",
-        background_color: "#f6f6fb",
+        // Android paints the installed app's bottom navigation bar from these
+        // (background_color before Chrome 156, theme_color after). The manifest
+        // holds one colour for both themes, and a dark bar in light mode stands
+        // out far less than a light bar in dark mode.
+        theme_color: "#121220",
+        background_color: "#121220",
         display: "standalone",
         orientation: "portrait-primary",
         start_url: "/",
