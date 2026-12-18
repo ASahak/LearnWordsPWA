@@ -1,6 +1,6 @@
 <script setup>
 import { onBeforeUnmount, reactive, watch } from "vue";
-import { Check, ChevronRight, Tag } from "@lucide/vue";
+import { Check, ChevronRight, LoaderCircle, Tag } from "@lucide/vue";
 import SpeakButton from "@/components/ui/SpeakButton.vue";
 import { usePreferencesStore } from "@/stores/preferences";
 import { termOf, translationOf } from "@/lib/words";
@@ -9,8 +9,12 @@ defineProps({
   words: { type: Array, required: true },
   lang: { type: String, required: true },
   highlightId: { type: Number, default: null },
-  // id -> pending isLearned value, shown before the server confirms it
+  // id -> saved isLearned value, shown until the list snapshot catches up
   learnedOverrides: { type: Object, default: () => ({}) },
+  // ids whose learned toggle is still saving
+  learnedPending: { type: Set, default: () => new Set() },
+  // ids that were just toggled, to play the check animation
+  learnedPopped: { type: Set, default: () => new Set() },
 });
 defineEmits(["open", "toggle-learned"]);
 
@@ -79,8 +83,15 @@ const peekTitle = (word, side) =>
     >
       <button
         type="button"
-        class="row__check"
+        :class="[
+          'row__check',
+          {
+            'is-pending': learnedPending.has(word.publication),
+            'is-popped': learnedPopped.has(word.publication),
+          },
+        ]"
         :aria-pressed="isLearned(word, learnedOverrides)"
+        :aria-busy="learnedPending.has(word.publication)"
         :aria-label="
           isLearned(word, learnedOverrides)
             ? `Mark “${termOf(word, lang)}” as not learned`
@@ -88,7 +99,13 @@ const peekTitle = (word, side) =>
         "
         @click="$emit('toggle-learned', word)"
       >
-        <Check :size="16" :stroke-width="3" />
+        <LoaderCircle
+          v-if="learnedPending.has(word.publication)"
+          :size="18"
+          :stroke-width="2.5"
+          class="spin"
+        />
+        <Check v-else :size="16" :stroke-width="3" />
       </button>
       <button type="button" class="row__main" @click="$emit('open', word)">
         <span class="row__text">
@@ -162,6 +179,7 @@ const peekTitle = (word, side) =>
   border-radius: 50%;
   background: transparent;
   color: transparent;
+  position: relative;
   transition:
     background 0.15s,
     border-color 0.15s,
@@ -176,6 +194,49 @@ const peekTitle = (word, side) =>
   background: var(--success);
   border-color: var(--success);
   color: #fff;
+}
+
+.row__check.is-pending,
+.row--learned .row__check.is-pending {
+  border-color: transparent;
+  background: transparent;
+  color: var(--success);
+  cursor: progress;
+}
+
+.row__check.is-popped {
+  animation: check-pop 0.45s ease;
+}
+
+.row__check.is-popped::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 0 var(--success);
+  animation: check-ring 0.6s ease-out;
+  pointer-events: none;
+}
+
+@keyframes check-pop {
+  0% {
+    transform: scale(0.7);
+  }
+  55% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes check-ring {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 55%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 10px transparent;
+  }
 }
 
 .row__main {

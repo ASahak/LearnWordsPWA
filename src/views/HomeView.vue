@@ -173,19 +173,38 @@ function onDeleted(word) {
   });
 }
 
-// Optimistic learned toggles: id -> value until the server confirms.
+// Learned toggles show a spinner while saving. Once saved, the new value is held
+// until the list snapshot catches up, so the checkbox never flickers back.
+const learnedPending = reactive(new Set());
 const learnedOverrides = reactive({});
+const learnedPopped = reactive(new Set());
+const POP_MS = 600;
+
+watch(
+  () => library.words,
+  (words) => {
+    for (const id of Object.keys(learnedOverrides)) {
+      const word = words.find((w) => w.publication === Number(id));
+      if (!word || Boolean(word.isLearned) === learnedOverrides[id]) delete learnedOverrides[id];
+    }
+  },
+);
+
 async function toggleLearned(word) {
   const id = word.publication;
-  if (id in learnedOverrides) return;
-  const next = !word.isLearned;
-  learnedOverrides[id] = next;
+  if (learnedPending.has(id)) return;
+  const next = !(id in learnedOverrides ? learnedOverrides[id] : word.isLearned);
+  learnedPending.add(id);
   try {
     await library.updateWord(id, { isLearned: next });
+    const current = library.words.find((w) => w.publication === id);
+    if (current && Boolean(current.isLearned) !== next) learnedOverrides[id] = next;
+    learnedPopped.add(id);
+    setTimeout(() => learnedPopped.delete(id), POP_MS);
   } catch (err) {
     toast.error(err);
   } finally {
-    delete learnedOverrides[id];
+    learnedPending.delete(id);
   }
 }
 </script>
@@ -277,6 +296,8 @@ async function toggleLearned(word) {
               :lang="library.lang"
               :highlight-id="library.highlightId"
               :learned-overrides="learnedOverrides"
+              :learned-pending="learnedPending"
+              :learned-popped="learnedPopped"
               @open="openEdit"
               @toggle-learned="toggleLearned"
             />
